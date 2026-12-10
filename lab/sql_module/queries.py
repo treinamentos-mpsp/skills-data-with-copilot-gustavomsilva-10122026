@@ -24,7 +24,7 @@ def avg_rating_by_variety() -> str:
         COUNT(*)    AS total
     FROM wines
     GROUP BY variety
-    ORDER BY avg_rating DESC
+    ORDER BY avg_rating DESC, variety
     """
 
 
@@ -45,13 +45,17 @@ def varieties_above_overall_avg() -> str:
     """Variedades cuja média de ``rating`` é MAIOR que a média geral de todos os
     vinhos. Use ``HAVING`` com uma subquery que calcula a média geral."""
     return """
+    WITH overall AS (
+        SELECT AVG(rating) AS overall_avg_rating
+        FROM wines
+    )
     SELECT
-        variety,
-        AVG(rating) AS avg_rating
-    FROM wines
-    GROUP BY variety
-    HAVING AVG(rating) > (SELECT AVG(rating) FROM wines)
-    ORDER BY avg_rating DESC
+        w.variety,
+        AVG(w.rating) AS avg_rating
+    FROM wines AS w
+    GROUP BY w.variety
+    HAVING AVG(w.rating) > (SELECT overall_avg_rating FROM overall)
+    ORDER BY avg_rating DESC, w.variety
     """
 
 
@@ -60,13 +64,20 @@ def wines_by_region_climate() -> str:
     média de rating. Faça um ``LEFT JOIN`` de ``regions`` com ``wines`` usando
     ``LIKE`` (wines.region é texto livre, ex: "Mendocino, California")."""
     return """
+    WITH climate_wines AS (
+        SELECT DISTINCT
+            r.climate,
+            w.rowid  AS wine_id,
+            w.rating AS rating
+        FROM regions AS r
+        LEFT JOIN wines AS w
+            ON w.region LIKE '%' || r.region_name || '%'
+    )
     SELECT
-        r.climate,
-        COUNT(w.name)  AS total_wines,
-        AVG(w.rating)  AS avg_rating
-    FROM regions AS r
-    LEFT JOIN wines AS w
-        ON w.region LIKE '%' || r.region_name || '%'
-    GROUP BY r.climate
-    ORDER BY avg_rating DESC
+        climate,
+        COUNT(wine_id) AS total_wines,
+        AVG(rating)    AS avg_rating
+    FROM climate_wines
+    GROUP BY climate
+    ORDER BY avg_rating DESC, climate
     """
